@@ -1,0 +1,619 @@
+{
+  "name": "Gemini - IMAGE GENERATION",
+  "nodes": [
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "imageUrl",
+              "name": "imageUrl",
+              "value": "https://cdn.guidemina.com/mina_welcoming_c.png",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Set Image URL",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -480,
+        -224
+      ],
+      "id": "c208b339-ce7d-4793-9e87-4f31f672579c"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.imageUrl }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "name": "Download Image",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -320,
+        -224
+      ],
+      "id": "14d04829-fe68-4ac5-8962-09a88f36bf47"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "prompt",
+              "name": "prompt",
+              "value": "Bu kediye kırmızı bir sihirbaz şapkası ekle",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "name": "Set Prompt",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -144,
+        -224
+      ],
+      "id": "d01b8ae1-52d7-41e0-a5f7-e626ff400128"
+    },
+    {
+      "parameters": {
+        "jsCode": "const binaryData = await this.helpers.getBinaryDataBuffer(0, 'data');\nconst base64Image = binaryData.toString('base64');\nconst mimeType = $input.first().binary.data.mimeType;\nconst prompt = $input.first().json.prompt;\n\nreturn {\n  json: {\n    requestBody: {\n      contents: [{\n        parts: [\n          { text: prompt },\n          {\n            inline_data: {\n              mime_type: mimeType,\n              data: base64Image\n            }\n          }\n        ]\n      }],\n      generationConfig: {\n        responseModalities: [\"TEXT\", \"IMAGE\"]\n      }\n    }\n  }\n};"
+      },
+      "name": "Prepare Request Body",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        48,
+        -224
+      ],
+      "id": "fc30a356-75dd-456b-bc5b-9ae0340376c9"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-pro-image-preview:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.requestBody) }}",
+        "options": {}
+      },
+      "name": "Gemini Generate Image",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        -224
+      ],
+      "id": "6a5a3ca6-a586-41be-a8f2-edc6e6bd8a4d",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CgL2TxKOeMhdqgxS",
+          "name": "x-goog-api-key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nconst imageData = response.candidates[0].content.parts.find(p => p.inlineData)?.inlineData;\n\nif (!imageData) {\n  throw new Error('No image data in response');\n}\n\nconst binaryData = Buffer.from(imageData.data, 'base64');\n\nreturn {\n  json: {\n    mimeType: imageData.mimeType,\n    text: response.candidates[0].content.parts.find(p => p.text)?.text || ''\n  },\n  binary: {\n    image: {\n      data: binaryData.toString('base64'),\n      mimeType: imageData.mimeType,\n      fileName: 'generated_image.' + (imageData.mimeType === 'image/png' ? 'png' : 'jpg')\n    }\n  }\n};"
+      },
+      "name": "Extract Image",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        -224
+      ],
+      "id": "a668f5de-4bcb-4437-ba34-97758b19530b"
+    },
+    {
+      "parameters": {
+        "operation": "upload",
+        "bucketName": "private",
+        "fileName": "=generated_{{ Date.now() }}.jpg",
+        "binaryPropertyName": "image",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.s3",
+      "typeVersion": 1,
+      "position": [
+        640,
+        -224
+      ],
+      "id": "bfc9851a-da11-45b3-97d4-fd8cbb82ac2a",
+      "name": "Upload a file",
+      "credentials": {
+        "s3": {
+          "id": "Sm5HoPPRLxQCOxm0",
+          "name": "r2-account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "imageUrl",
+              "name": "imageUrl",
+              "value": "https://cdn.guidemina.com/mina_welcoming_c.png",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Set Image URL1",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -544,
+        256
+      ],
+      "id": "9fded3eb-4a4c-48c7-badb-1f890895fe24"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.imageUrl }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "name": "Download Image1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -384,
+        256
+      ],
+      "id": "cbb2775a-7460-4513-8ee6-7a94b49d63a7"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "prompt",
+              "name": "prompt",
+              "value": "same girl crying now",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "name": "Set Prompt1",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -208,
+        256
+      ],
+      "id": "6c42992d-4ead-4797-8840-d180f688501d"
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\n\n// Batch API response yapısı\nconst inlinedResponse = response.response?.inlinedResponses?.inlinedResponses?.[0] \n  || response.metadata?.output?.inlinedResponses?.inlinedResponses?.[0];\n\nif (!inlinedResponse) {\n  throw new Error('No response data found');\n}\n\nconst candidate = inlinedResponse.response.candidates[0];\nconst imageData = candidate.content.parts.find(p => p.inlineData)?.inlineData;\n\nif (!imageData) {\n  throw new Error('No image data in response');\n}\n\nconst binaryData = Buffer.from(imageData.data, 'base64');\nconst ext = imageData.mimeType === 'image/png' ? 'png' : 'jpg';\n\nreturn {\n  json: { \n    mimeType: imageData.mimeType,\n    key: inlinedResponse.metadata?.key\n  },\n  binary: { \n    image: { \n      data: binaryData.toString('base64'), \n      mimeType: imageData.mimeType, \n      fileName: `generated_image.${ext}`\n    }\n  }\n};"
+      },
+      "name": "Extract Image1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1168,
+        240
+      ],
+      "id": "c8c6c477-02be-432c-9e1a-2b1a52798e19"
+    },
+    {
+      "parameters": {
+        "operation": "upload",
+        "bucketName": "private",
+        "fileName": "=generated_{{ Date.now() }}.jpg",
+        "binaryPropertyName": "image",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.s3",
+      "typeVersion": 1,
+      "position": [
+        1344,
+        240
+      ],
+      "id": "52613c2b-e51f-48a7-ae04-211908c22ea1",
+      "name": "Upload a file1",
+      "credentials": {
+        "s3": {
+          "id": "Sm5HoPPRLxQCOxm0",
+          "name": "r2-account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const binaryData = await this.helpers.getBinaryDataBuffer(0, 'data');\nconst base64Image = binaryData.toString('base64');\nconst mimeType = $input.first().binary.data.mimeType;\nconst prompt = $input.first().json.prompt;\n\nreturn {\n  json: {\n    requestBody: {\n      batch: {\n        display_name: \"image-gen-\" + Date.now(),\n        input_config: {\n          requests: {\n            requests: [\n              {\n                request: {\n                  contents: [{\n                    parts: [\n                      { text: prompt },\n                      {\n                        inline_data: {\n                          mime_type: mimeType,\n                          data: base64Image\n                        }\n                      }\n                    ]\n                  }],\n                  generationConfig: {\n                    responseModalities: [\"TEXT\", \"IMAGE\"]\n                  }\n                },\n                metadata: {\n                  key: \"request-1\"\n                }\n              }\n            ]\n          }\n        }\n      }\n    }\n  }\n};"
+      },
+      "name": "Prepare Batch Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -32,
+        256
+      ],
+      "id": "a8913491-cbac-4280-b250-55a1f4601b7e"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-pro-image-preview:batchGenerateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.requestBody) }}",
+        "options": {}
+      },
+      "name": "Create Batch Job",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        160,
+        256
+      ],
+      "id": "1366bd42-fe09-4295-8f41-d4fda36c31f7",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CgL2TxKOeMhdqgxS",
+          "name": "x-goog-api-key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nconst batchName = response.name || response.metadata?.name;\n\nreturn {\n  json: {\n    batchName: batchName\n  }\n};"
+      },
+      "name": "Extract Batch Name",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        368,
+        256
+      ],
+      "id": "d332b0d2-ec1b-4f73-8c2d-43a9e8ddc17c"
+    },
+    {
+      "parameters": {
+        "url": "=https://generativelanguage.googleapis.com/v1beta/{{ $('Extract Batch Name').first().json.batchName }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "name": "Check Batch Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        768,
+        256
+      ],
+      "id": "f266b301-ad9a-4771-b05d-7d67375ea7ed",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CgL2TxKOeMhdqgxS",
+          "name": "x-goog-api-key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b75861db-68b5-42ee-8370-240bee564115",
+              "leftValue": "={{ $json.metadata.state }}",
+              "rightValue": "BATCH_STATE_SUCCEEDED",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "77ac3725-efde-4fce-8615-836c65560037",
+              "leftValue": "={{ $json.metadata.state }}",
+              "rightValue": "BATCH_STATE_FAILED",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "33e830ee-4a23-425c-8276-21c60132795c",
+              "leftValue": "={{ $json.metadata.state }}",
+              "rightValue": "BATCH_STATE_CANCELLED",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        976,
+        256
+      ],
+      "id": "a20f7c34-00b7-487d-80aa-d2dcdc76092e",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "amount": 60
+      },
+      "name": "Wait 60s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        576,
+        256
+      ],
+      "id": "79a3bfec-d530-4776-b7b2-e97e61d06ef5",
+      "webhookId": "6b1abc93-6206-426b-b819-3ddc1eeae60d"
+    },
+    {
+      "parameters": {
+        "content": "# GEMINI CREATE IMAGE /W BATCH PROCESS",
+        "height": 336,
+        "width": 2208
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -640,
+        160
+      ],
+      "typeVersion": 1,
+      "id": "fe61b492-f96e-4b27-afd8-8a85018eb380",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "# GEMINI CREATE IMAGE /W BATCH PROCESS",
+        "height": 336,
+        "width": 1344
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -528,
+        -336
+      ],
+      "typeVersion": 1,
+      "id": "4108eabb-1012-4ed0-b55b-708e5540a68f",
+      "name": "Sticky Note1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Set Image URL": {
+      "main": [
+        [
+          {
+            "node": "Download Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Image": {
+      "main": [
+        [
+          {
+            "node": "Set Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Prompt": {
+      "main": [
+        [
+          {
+            "node": "Prepare Request Body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Request Body": {
+      "main": [
+        [
+          {
+            "node": "Gemini Generate Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Generate Image": {
+      "main": [
+        [
+          {
+            "node": "Extract Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Image": {
+      "main": [
+        [
+          {
+            "node": "Upload a file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Image URL1": {
+      "main": [
+        [
+          {
+            "node": "Download Image1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Image1": {
+      "main": [
+        [
+          {
+            "node": "Set Prompt1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Prompt1": {
+      "main": [
+        [
+          {
+            "node": "Prepare Batch Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Image1": {
+      "main": [
+        [
+          {
+            "node": "Upload a file1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Batch Request": {
+      "main": [
+        [
+          {
+            "node": "Create Batch Job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Batch Name": {
+      "main": [
+        [
+          {
+            "node": "Wait 60s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Batch Status": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Batch Job": {
+      "main": [
+        [
+          {
+            "node": "Extract Batch Name",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Extract Image1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait 60s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 60s": {
+      "main": [
+        [
+          {
+            "node": "Check Batch Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "2fa3fa17-cd1f-49d2-b7e8-2764fd364385",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "671e20f6a1d23f91c8ab0417eba92264e60bdca1fbd6d462f68ef0a66563f8da"
+  },
+  "id": "QIRiVQt0QQ86Cvio",
+  "tags": []
+}
